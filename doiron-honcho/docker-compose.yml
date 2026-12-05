@@ -12,7 +12,7 @@ version: "3.7"
 services:
   app_proxy:
     environment:
-      APP_HOST: honcho_api_1
+      APP_HOST: doiron-honcho_api_1
       APP_PORT: 8000
       # Honcho authenticates with its own JWTs. Umbrel's password layer would
       # break non-browser API clients, so it is turned off here.

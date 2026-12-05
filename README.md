@@ -12,7 +12,7 @@ paste this repository's URL.
 
 | App | What it is |
 |---|---|
-| [honcho](honcho/) | Honcho memory server — reasoning long-term memory for AI agents, with Postgres/pgvector and Redis. Needs the Ollama app for embeddings and an OpenAI-compatible chat model for background reasoning. |
+| [doiron-honcho](doiron-honcho/) | Honcho memory server — reasoning long-term memory for AI agents, with Postgres/pgvector and Redis. Needs the Ollama app for embeddings and an OpenAI-compatible chat model for background reasoning. |
 
 ## Notes
 
