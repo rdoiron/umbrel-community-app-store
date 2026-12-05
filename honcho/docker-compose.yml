@@ -1,0 +1,120 @@
+version: "3.7"
+
+# Honcho memory server for umbrelOS — https://honcho.dev
+#
+# The api and deriver containers call two external OpenAI-compatible endpoints:
+#   1. a chat model with tool calling, for background reasoning (HONCHO_LLM_BASE_URL)
+#   2. an embeddings model, for semantic search (HONCHO_EMBEDDING_BASE_URL, the
+#      official Ollama app by default)
+#
+# Postgres and Redis are internal to the app network and are never published.
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: honcho_api_1
+      APP_PORT: 8000
+      # Honcho authenticates with its own JWTs. Umbrel's password layer would
+      # break non-browser API clients, so it is turned off here.
+      PROXY_AUTH_ADD: "false"
+
+  database:
+    image: pgvector/pgvector:pg15
+    restart: on-failure
+    command: ["postgres", "-c", "max_connections=100"]
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_HOST_AUTH_METHOD: trust
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - ${APP_DATA_DIR}/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.2
+    restart: on-failure
+    volumes:
+      - ${APP_DATA_DIR}/data/redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Runs migrations and pins the embedding dimensions before the API or deriver
+  # ever start. Honcho refuses to serve traffic when the schema dim and
+  # EMBEDDING_VECTOR_DIMENSIONS disagree, and dims are immutable once embeddings
+  # exist, so this has to happen on an empty database. Safe to re-run: the script
+  # skips the ALTER when the dims already match.
+  init:
+    image: ghcr.io/plastic-labs/honcho:latest@sha256:cb0a6ddee32e185eb5df00d46401db0ab190993f15304071fafedbf71fda1e05
+    restart: "no"
+    entrypoint:
+      - sh
+      - -c
+      - /app/.venv/bin/python scripts/provision_db.py && /app/.venv/bin/python scripts/configure_embeddings.py --yes
+    environment: &honcho-env
+      DB_CONNECTION_URI: postgresql+psycopg://postgres@database:5432/postgres
+      CACHE_URL: redis://redis:6379/0?suppress=true
+      CACHE_ENABLED: "true"
+      AUTH_USE_AUTH: "true"
+      AUTH_JWT_SECRET: ${APP_SEED}
+      # SGLang/Ollama only check this for truthiness; neither bills per token.
+      LLM_OPENAI_API_KEY: ${APP_SEED}
+      LLM_OPENAI_BASE_URL: ${HONCHO_LLM_BASE_URL:-http://192.168.5.81:8000/v1}
+      # Process each message as it arrives. Without this the deriver waits for a
+      # work unit to accumulate 512 tokens, or 30 minutes, before it reasons —
+      # far too slow for interactive memory. Cheap on a local model.
+      DERIVER_FLUSH_ENABLED: "true"
+      DERIVER_MODEL_CONFIG__MODEL: ${HONCHO_LLM_MODEL:-deepseek-v4.1-flash}
+      SUMMARY_MODEL_CONFIG__MODEL: ${HONCHO_LLM_MODEL:-deepseek-v4.1-flash}
+      DIALECTIC_LEVELS__minimal__MODEL_CONFIG__MODEL: ${HONCHO_LLM_MODEL:-deepseek-v4.1-flash}
+      DIALECTIC_LEVELS__low__MODEL_CONFIG__MODEL: ${HONCHO_LLM_MODEL:-deepseek-v4.1-flash}
+      DIALECTIC_LEVELS__medium__MODEL_CONFIG__MODEL: ${HONCHO_LLM_MODEL:-deepseek-v4.1-flash}
+      DIALECTIC_LEVELS__high__MODEL_CONFIG__MODEL: ${HONCHO_LLM_MODEL:-deepseek-v4.1-flash}
+      DIALECTIC_LEVELS__max__MODEL_CONFIG__MODEL: ${HONCHO_LLM_MODEL:-deepseek-v4.1-flash}
+      EMBEDDING_MODEL_CONFIG__TRANSPORT: openai
+      EMBEDDING_MODEL_CONFIG__MODEL: ${HONCHO_EMBEDDING_MODEL:-nomic-embed-text}
+      EMBEDDING_MODEL_CONFIG__OVERRIDES__BASE_URL: ${HONCHO_EMBEDDING_BASE_URL:-http://ollama_ollama_1:11434/v1}
+      # Must match the embedding model above (nomic-embed-text = 768).
+      EMBEDDING_VECTOR_DIMENSIONS: "768"
+      LOG_LEVEL: INFO
+    depends_on:
+      database:
+        condition: service_healthy
+
+  api:
+    image: ghcr.io/plastic-labs/honcho:latest@sha256:cb0a6ddee32e185eb5df00d46401db0ab190993f15304071fafedbf71fda1e05
+    restart: on-failure
+    environment: *honcho-env
+    depends_on:
+      init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/app/.venv/bin/python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=2).read()",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  deriver:
+    image: ghcr.io/plastic-labs/honcho:latest@sha256:cb0a6ddee32e185eb5df00d46401db0ab190993f15304071fafedbf71fda1e05
+    restart: on-failure
+    entrypoint: ["/app/.venv/bin/python", "-m", "src.deriver"]
+    environment: *honcho-env
+    depends_on:
+      api:
+        condition: service_healthy

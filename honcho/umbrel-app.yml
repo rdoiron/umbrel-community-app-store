@@ -1,0 +1,52 @@
+manifestVersion: 1
+id: honcho
+category: ai
+name: Honcho
+version: "3.8.0"
+tagline: Reasoning memory server for AI agents
+description: >-
+  Honcho is an open-source memory server that reasons over conversations to build
+  a model of the people and agents it sees. Instead of storing facts and hoping a
+  search finds them again, its background workers extract observations, maintain a
+  peer profile, summarize sessions, and answer questions about a peer in natural
+  language.
+
+
+  This app is the memory server itself — an API with no web interface. Point an
+  agent at it (Hermes Agent has first-party support for it) and it remembers across
+  sessions and devices.
+
+
+  **Before you start:**
+
+  - Install the Ollama app (pulled in automatically) and run `ollama pull nomic-embed-text`.
+  Ollama supplies the embedding model used for semantic search.
+
+  - Set an OpenAI-compatible chat model with tool calling in `HONCHO_LLM_BASE_URL`
+  (defaults to a DGX Spark cluster on the local network). Background reasoning and
+  the dialectic use this model; without it, messages are stored but nothing is learned.
+
+  - Authentication is on. The JWT signing secret is generated per install and reaches
+  the container as `AUTH_JWT_SECRET`; mint tokens with it (`HS256`, payload
+  `{"t":"<timestamp>","ad":true}`) and give each agent its own token.
+
+
+  Postgres and Redis stay internal to the app. The API is published on this app's
+  port and is safe to reach from other machines on your LAN.
+developer: Plastic Labs
+website: https://honcho.dev
+submitter: Ryan Doiron
+submission: https://github.com/rdoiron/umbrel-community-app-store
+repo: https://github.com/plastic-labs/honcho
+support: https://github.com/plastic-labs/honcho/issues
+port: 8787
+icon: https://raw.githubusercontent.com/rdoiron/umbrel-community-app-store/main/honcho/icon.png
+dependencies:
+  - ollama
+releaseNotes: >-
+  Initial packaging of Honcho v3.8.0 for umbrelOS: api, deriver, Postgres with
+  pgvector, and Redis, with embedding dimensions pinned at first boot for
+  nomic-embed-text.
+path: ""
+defaultUsername: ""
+defaultPassword: ""
