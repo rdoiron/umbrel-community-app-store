@@ -19,7 +19,7 @@ description: >-
 
   **Before you start:**
 
-  - Install the Ollama app (pulled in automatically) and run `ollama pull nomic-embed-text`.
+  - Install the Ollama app from the App Store and run `ollama pull nomic-embed-text`.
   Ollama supplies the embedding model used for semantic search.
 
   - Set an OpenAI-compatible chat model with tool calling in `HONCHO_LLM_BASE_URL`
@@ -41,8 +41,8 @@ repo: https://github.com/plastic-labs/honcho
 support: https://github.com/plastic-labs/honcho/issues
 port: 8787
 icon: https://raw.githubusercontent.com/rdoiron/umbrel-community-app-store/main/honcho/icon.png
-dependencies:
-  - ollama
+gallery: []
+dependencies: []
 releaseNotes: >-
   Initial packaging of Honcho v3.8.0 for umbrelOS: api, deriver, Postgres with
   pgvector, and Redis, with embedding dimensions pinned at first boot for

@@ -19,7 +19,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   database:
-    image: pgvector/pgvector:pg15
+    image: pgvector/pgvector:pg15@sha256:e0b617fffc06dd37323ee99873c7a8683f19f1dce34633670262b0113ce32638
     restart: on-failure
     command: ["postgres", "-c", "max_connections=100"]
     environment:
@@ -36,7 +36,7 @@ services:
       retries: 20
 
   redis:
-    image: redis:8.2
+    image: redis:8.2@sha256:b5f8ef9acac81e0c2fde20f83f69e9c7dc6491f9a8e21c1f7e2cad20605edfa3
     restart: on-failure
     volumes:
       - ${APP_DATA_DIR}/data/redis:/data
@@ -52,7 +52,7 @@ services:
   # exist, so this has to happen on an empty database. Safe to re-run: the script
   # skips the ALTER when the dims already match.
   init:
-    image: ghcr.io/plastic-labs/honcho:latest@sha256:cb0a6ddee32e185eb5df00d46401db0ab190993f15304071fafedbf71fda1e05
+    image: ghcr.io/plastic-labs/honcho:v3.8.0@sha256:4ceff9c31676929e13bd88b880b5244c7d396e52b08a39147bc427126340d609
     restart: "no"
     entrypoint:
       - sh
@@ -89,7 +89,7 @@ services:
         condition: service_healthy
 
   api:
-    image: ghcr.io/plastic-labs/honcho:latest@sha256:cb0a6ddee32e185eb5df00d46401db0ab190993f15304071fafedbf71fda1e05
+    image: ghcr.io/plastic-labs/honcho:v3.8.0@sha256:4ceff9c31676929e13bd88b880b5244c7d396e52b08a39147bc427126340d609
     restart: on-failure
     environment: *honcho-env
     depends_on:
@@ -111,7 +111,7 @@ services:
       start_period: 20s
 
   deriver:
-    image: ghcr.io/plastic-labs/honcho:latest@sha256:cb0a6ddee32e185eb5df00d46401db0ab190993f15304071fafedbf71fda1e05
+    image: ghcr.io/plastic-labs/honcho:v3.8.0@sha256:4ceff9c31676929e13bd88b880b5244c7d396e52b08a39147bc427126340d609
     restart: on-failure
     entrypoint: ["/app/.venv/bin/python", "-m", "src.deriver"]
     environment: *honcho-env
